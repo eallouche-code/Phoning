@@ -1,0 +1,825 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>Le Cadran — Suivi d'appels</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink:#0B2119;
+    --ink-2:#102C21;
+    --card:#143528;
+    --parchment:#F2EFE8;
+    --parchment-dim:#9FB5A8;
+    --brass:#1a6b4a;
+    --brass-bright:#5FBF8C;
+    --sage:#5FBF8C;
+    --rust:#C2704E;
+    --line: rgba(242,239,232,0.13);
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color: transparent;}
+  html,body{margin:0; padding:0; background:var(--ink); color:var(--parchment); font-family:'Inter',sans-serif; min-height:100vh;}
+  body{
+    background:
+      radial-gradient(ellipse at top, rgba(26,107,74,0.16), transparent 60%),
+      var(--ink);
+  }
+  .wrap{max-width:480px; margin:0 auto; padding:28px 20px 60px; min-height:100vh;}
+
+  .eyebrow{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:11px; letter-spacing:0.14em; text-transform:uppercase;
+    color:var(--brass); text-align:center; margin-bottom:6px;
+  }
+  h1{
+    font-family:'DM Serif Display', serif; font-weight:500; font-optical-sizing:auto;
+    font-size:26px; text-align:center; margin:0 0 28px; color:var(--parchment);
+    letter-spacing:0.01em;
+  }
+  h1 .accent{color:var(--brass-bright); font-style:italic;}
+
+  /* ---- DIAL ---- */
+  .dial-frame{
+    position:relative; width:250px; height:250px; margin:0 auto 18px;
+  }
+  .dial-ring{
+    width:100%; height:100%; border-radius:50%;
+    display:flex; align-items:center; justify-content:center;
+    transition: background 0.5s ease;
+  }
+  .dial-inner{
+    width:78%; height:78%; border-radius:50%;
+    background: radial-gradient(circle at 35% 30%, #1A4A36, var(--ink-2) 75%);
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    box-shadow: inset 0 2px 12px rgba(0,0,0,0.4);
+    border: 1px solid var(--line);
+  }
+  .dial-count{
+    font-family:'IBM Plex Mono', monospace; font-weight:600;
+    font-size:44px; line-height:1; color:var(--parchment);
+  }
+  .dial-floor{
+    font-family:'IBM Plex Mono', monospace; font-size:12px; color:var(--parchment-dim);
+    margin-top:6px; letter-spacing:0.03em;
+  }
+  .dial-label{
+    font-size:11px; text-transform:uppercase; letter-spacing:0.12em;
+    color:var(--brass); margin-top:10px; font-family:'IBM Plex Mono',monospace;
+  }
+
+  .day-ticks{display:flex; justify-content:center; gap:9px; margin-bottom:24px;}
+  .tick{width:9px; height:9px; border-radius:50%; border:1.5px solid var(--line); transition: all .3s;}
+  .tick.done{background:var(--sage); border-color:var(--sage);}
+  .tick.miss{background:var(--rust); border-color:var(--rust); opacity:0.7;}
+  .tick.today{border-color:var(--brass-bright); box-shadow:0 0 0 3px rgba(95,191,140,0.22);}
+
+  /* ---- BUTTONS ---- */
+  .sync-badge{
+    text-align:center; font-family:'IBM Plex Mono',monospace; font-size:10px;
+    letter-spacing:0.06em; margin:-18px 0 20px; padding:5px;
+  }
+  .sync-ok{color:#8FD9B0;}
+  .sync-pending{color:var(--brass);}
+  .sync-error{color:#D9846C;}
+  .sync-local{color:var(--parchment-dim); opacity:0.6;}
+
+  .vigilance{
+    display:none; background:rgba(181,83,60,0.13); border:1px solid rgba(181,83,60,0.5);
+    border-radius:14px; padding:14px 16px; margin-bottom:20px;
+  }
+  .vigilance.show{display:block;}
+  .vig-title{
+    font-family:'IBM Plex Mono',monospace; font-size:11px; letter-spacing:0.1em;
+    text-transform:uppercase; color:#D9846C; margin-bottom:6px;
+  }
+  .vig-body{font-size:13px; line-height:1.5; color:var(--parchment);}
+  .vig-body strong{color:var(--brass-bright); font-family:'IBM Plex Mono',monospace;}
+
+  .deficit-note{
+    text-align:center; font-size:11px; font-family:'IBM Plex Mono',monospace;
+    color:var(--parchment-dim); margin:-8px 0 20px; letter-spacing:0.03em;
+  }
+  .deficit-note .up{color:var(--rust);}
+  .deficit-note .ok{color:var(--sage);}
+
+  .off-toggle{
+    text-align:center; font-family:'IBM Plex Mono',monospace; font-size:12px;
+    color:var(--parchment-dim); cursor:pointer; padding:11px; margin:-14px 0 22px;
+    border:1px dashed var(--line); border-radius:12px; letter-spacing:0.04em;
+    transition: all .2s ease;
+  }
+  .off-toggle.active{
+    color:#8FD9B0; border-color:rgba(95,191,140,0.55); border-style:solid;
+    background:rgba(95,191,140,0.1);
+  }
+
+  .entry-card{background:var(--card); border:1px solid var(--brass); border-radius:16px; padding:16px 18px; margin-bottom:26px;}
+  .entry-row{display:flex; justify-content:space-between; align-items:center; padding:9px 0;}
+  .entry-row + .entry-row{border-top:1px solid var(--line);}
+  .entry-row label{font-size:13px; color:var(--parchment); font-family:'Inter',sans-serif;}
+  .entry-row input{
+    width:74px; background:var(--ink-2); border:1px solid var(--line); border-radius:10px;
+    padding:9px 8px; color:var(--brass-bright); font-family:'IBM Plex Mono',monospace;
+    font-size:18px; font-weight:600; text-align:center;
+  }
+  .entry-row input:focus{outline:none; border-color:var(--brass);}
+  .save-hint{
+    text-align:center; font-size:11px; color:var(--sage); font-family:'IBM Plex Mono',monospace;
+    letter-spacing:0.05em; opacity:0; transition:opacity .3s ease; padding-top:4px;
+  }
+
+  /* ---- WEEK PROGRESS ---- */
+  .card{background:var(--card); border:1px solid var(--line); border-radius:16px; padding:18px 18px 16px; margin-bottom:14px;}
+  .card-row{display:flex; justify-content:space-between; align-items:baseline; margin-bottom:8px;}
+  .card-title{font-size:12px; text-transform:uppercase; letter-spacing:0.1em; color:var(--parchment-dim); font-family:'IBM Plex Mono',monospace;}
+  .card-num{font-family:'IBM Plex Mono',monospace; font-weight:600; font-size:15px; color:var(--brass-bright);}
+  .bar-track{height:8px; border-radius:6px; background:rgba(237,230,214,0.08); overflow:hidden;}
+  .bar-fill{height:100%; background:linear-gradient(90deg, #1a6b4a, #5FBF8C); border-radius:6px; transition: width .5s ease;}
+
+  .stat-grid{display:flex; gap:12px;}
+  .stat{flex:1; background:var(--card); border:1px solid var(--line); border-radius:16px; padding:14px 12px; text-align:center;}
+  .stat-val{font-family:'IBM Plex Mono',monospace; font-weight:600; font-size:20px; color:var(--parchment);}
+  .stat-lbl{font-size:10px; text-transform:uppercase; letter-spacing:0.08em; color:var(--parchment-dim); margin-top:4px;}
+  .flame{font-size:16px; margin-right:2px;}
+
+  .level-badge{
+    display:inline-block; font-family:'IBM Plex Mono',monospace; font-size:11px;
+    padding:3px 9px; border-radius:20px; letter-spacing:0.05em; font-weight:600;
+  }
+  .lvl-bronze{background:rgba(181,83,60,0.18); color:#D9846C;}
+  .lvl-argent{background:rgba(190,205,197,0.16); color:#BECDC5;}
+  .lvl-or{background:rgba(95,191,140,0.22); color:var(--brass-bright);}
+  .lvl-diamant{background:rgba(143,217,176,0.22); color:#A8E6C4;}
+  .lvl-congés, .lvl-conges{background:rgba(95,191,140,0.15); color:#8FD9B0; opacity:0.85;}
+
+  /* ---- HISTORY ---- */
+  .season-box{
+    background:rgba(26,107,74,0.12); border:1px solid rgba(26,107,74,0.5);
+    border-radius:14px; padding:14px 16px; margin-bottom:14px;
+  }
+  .season-title{
+    font-family:'IBM Plex Mono',monospace; font-size:10px; letter-spacing:0.12em;
+    text-transform:uppercase; color:var(--brass); margin-bottom:10px;
+  }
+  .season-grid{display:flex; gap:10px; margin-bottom:10px;}
+  .season-grid > div{flex:1; text-align:center;}
+  .season-grid .sv{
+    display:block; font-family:'IBM Plex Mono',monospace; font-weight:600;
+    font-size:19px; color:var(--parchment);
+  }
+  .season-grid .sl{
+    display:block; font-size:9px; text-transform:uppercase; letter-spacing:0.07em;
+    color:var(--parchment-dim); margin-top:2px;
+  }
+  .season-line{font-size:11.5px; line-height:1.5; color:var(--parchment-dim); text-align:center;}
+  .season-line strong{color:var(--brass-bright); font-family:'IBM Plex Mono',monospace;}
+
+  .hist-dates{font-size:9.5px; opacity:0.65; letter-spacing:0;}
+  .hist-item.current{background:rgba(95,191,140,0.07); border-radius:8px;}
+
+  .hist-toggle{
+    text-align:center; font-family:'IBM Plex Mono',monospace; font-size:12px;
+    color:var(--parchment-dim); cursor:pointer; padding:10px 0; letter-spacing:0.05em;
+  }
+  .hist-list{display:none;}
+  .hist-list.open{display:block;}
+  .hist-item{
+    display:flex; justify-content:space-between; align-items:center;
+    padding:10px 4px; border-bottom:1px solid var(--line); font-size:13px;
+  }
+  .hist-item:last-child{border-bottom:none;}
+  .hist-week{font-family:'IBM Plex Mono',monospace; color:var(--parchment-dim); font-size:11px;}
+  .hist-nums{font-family:'IBM Plex Mono',monospace; font-size:12px; color:var(--parchment);}
+
+  /* ---- SETTINGS ---- */
+  .gear{
+    position:fixed; top:18px; right:18px; width:34px; height:34px; border-radius:50%;
+    background:var(--card); border:1px solid var(--line); color:var(--parchment-dim);
+    display:flex; align-items:center; justify-content:center; cursor:pointer; font-size:16px;
+  }
+  .modal-bg{
+    display:none; position:fixed; inset:0; background:rgba(15,27,43,0.85); z-index:10;
+    align-items:flex-end; justify-content:center;
+  }
+  .modal-bg.open{display:flex;}
+  .modal{
+    background:var(--card); border-radius:20px 20px 0 0; padding:24px 20px 30px;
+    width:100%; max-width:480px; border-top:1px solid var(--line);
+  }
+  .modal h3{font-family:'DM Serif Display',serif; font-weight:500; margin:0 0 16px;}
+  .field{margin-bottom:14px;}
+  .field label{font-size:12px; color:var(--parchment-dim); display:block; margin-bottom:5px; font-family:'IBM Plex Mono',monospace;}
+  .field input{
+    width:100%; background:var(--ink-2); border:1px solid var(--line); border-radius:10px;
+    padding:10px 12px; color:var(--parchment); font-family:'IBM Plex Mono',monospace; font-size:14px;
+  }
+  .modal-close{
+    width:100%; padding:14px; background:var(--brass); color:#F2EFE8; border:none;
+    border-radius:12px; font-weight:600; margin-top:6px; cursor:pointer;
+  }
+</style>
+</head>
+<body>
+<div class="gear" onclick="openSettings()">⚙</div>
+<div class="wrap">
+  <div class="eyebrow">Rituel hebdomadaire</div>
+  <h1>Le Cadran <span class="accent">des appels</span></h1>
+
+  <div class="sync-badge sync-local" id="syncBadge">○ Mode local</div>
+
+  <div class="vigilance" id="vigilance"></div>
+
+  <div class="dial-frame">
+    <div class="dial-ring" id="dialRing">
+      <div class="dial-inner">
+        <div class="dial-count" id="todayCount">0</div>
+        <div class="dial-floor" id="todayFloor">/ 30 aujourd'hui</div>
+        <div class="dial-label" id="todayLabel">LUNDI</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="day-ticks" id="dayTicks"></div>
+  <div class="deficit-note" id="deficitNote"></div>
+
+  <div class="entry-card">
+    <div class="entry-row">
+      <label for="inputCalls">📞 Appels passés aujourd'hui</label>
+      <input type="number" id="inputCalls" inputmode="numeric" min="0" placeholder="0" oninput="onInputCalls(this.value)">
+    </div>
+    <div class="entry-row">
+      <label for="inputRdv">🗓 RDV obtenus aujourd'hui</label>
+      <input type="number" id="inputRdv" inputmode="numeric" min="0" placeholder="0" oninput="onInputRdv(this.value)">
+    </div>
+    <div class="save-hint" id="saveHint">Enregistré ✓</div>
+  </div>
+
+  <div class="off-toggle" id="offToggle" onclick="toggleOffWeek()"></div>
+
+  <div class="card">
+    <div class="card-row">
+      <span class="card-title">Appels — semaine</span>
+      <span class="card-num" id="weekCallsNum">0 / 250</span>
+    </div>
+    <div class="bar-track"><div class="bar-fill" id="weekCallsBar" style="width:0%"></div></div>
+  </div>
+
+  <div class="card">
+    <div class="card-row">
+      <span class="card-title">RDV obtenus — semaine</span>
+      <span class="card-num" id="weekRdvNum">0 / 8–10</span>
+    </div>
+    <div class="bar-track"><div class="bar-fill" id="weekRdvBar" style="width:0%; background:linear-gradient(90deg,#2E8B63,#8FD9B0);"></div></div>
+  </div>
+
+  <div class="stat-grid">
+    <div class="stat">
+      <div class="stat-val"><span class="flame">🔥</span><span id="streakVal">0</span></div>
+      <div class="stat-lbl">Streak (semaines)</div>
+    </div>
+    <div class="stat">
+      <div class="stat-val" id="pointsVal">0</div>
+      <div class="stat-lbl">Points semaine</div>
+    </div>
+    <div class="stat">
+      <div id="levelBadge" class="level-badge lvl-bronze">BRONZE</div>
+      <div class="stat-lbl" style="margin-top:8px;">Niveau semaine</div>
+    </div>
+  </div>
+
+  <div class="hist-toggle" onclick="toggleHistory()">▾ Historique des semaines</div>
+  <div class="hist-list" id="histList"></div>
+</div>
+
+<div class="modal-bg" id="modalBg">
+  <div class="modal">
+    <h3>Réglages</h3>
+    <div class="field">
+      <label>Objectif appels / semaine</label>
+      <input type="number" id="setWeekly" />
+    </div>
+    <div class="field">
+      <label>Objectif RDV bas / haut (ex: 8 / 10)</label>
+      <div style="display:flex; gap:8px;">
+        <input type="number" id="setRdvLow" />
+        <input type="number" id="setRdvHigh" />
+      </div>
+    </div>
+    <button class="modal-close" onclick="saveSettings()">Enregistrer</button>
+  </div>
+</div>
+
+<script>
+const STORAGE_KEY = 'cadran-appels-state-v1';
+
+// ⚠️ Colle ici l'URL de ton application web Apps Script (voir INSTALLATION.md)
+const API_URL = '';
+
+let syncState = 'local'; // 'local' | 'ok' | 'error' | 'pending'
+
+function setSyncBadge(s, msg){
+  syncState = s;
+  const el = document.getElementById('syncBadge');
+  if(!el) return;
+  const map = {
+    ok:      ['sync-ok',      '● Synchronisé'],
+    pending: ['sync-pending', '○ Envoi…'],
+    error:   ['sync-error',   '● Hors ligne — sauvegardé sur cet appareil'],
+    local:   ['sync-local',   '○ Mode local (Sheet non configuré)']
+  };
+  const [cls, txt] = map[s] || map.local;
+  el.className = 'sync-badge ' + cls;
+  el.textContent = msg || txt;
+}
+
+async function apiPost(payload){
+  if(!API_URL) return null;
+  setSyncBadge('pending');
+  try{
+    const res = await fetch(API_URL, {
+      method: 'POST',
+      // text/plain évite le preflight CORS bloqué par Apps Script
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(payload)
+    });
+    const json = await res.json();
+    if(json && json.ok){
+      setSyncBadge('ok');
+      return json.data;
+    }
+    setSyncBadge('error');
+    return null;
+  }catch(e){
+    setSyncBadge('error');
+    return null;
+  }
+}
+
+function applyRemote(data){
+  if(!data) return;
+  state.dailyLog = data.dailyLog || {};
+  state.offWeeks = data.offWeeks || [];
+  if(data.settings) state.settings = Object.assign(state.settings, data.settings);
+  cacheLocal();
+}
+
+function cacheLocal(){
+  try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }catch(e){}
+}
+const DAYS = ['LUNDI','MARDI','MERCREDI','JEUDI','VENDREDI','SAMEDI','DIMANCHE'];
+
+let state = {
+  settings: { weeklyTarget: 250, rdvLow: 8, rdvHigh: 10 },
+  dailyLog: {}, // "2026-09-01": {calls: n, rdv: n}
+  offWeeks: [], // ["2026-S38"] — congés : neutralisées, ne cassent pas le streak
+  history: []   // {weekKey, calls, rdv, pct, level, points}
+};
+
+function pad(n){return n<10?'0'+n:''+n;}
+function todayKey(d=new Date()){return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());}
+function isoWeekKey(d=new Date()){
+  const dt = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+  const dayNum = (dt.getUTCDay()+6)%7;
+  dt.setUTCDate(dt.getUTCDate()-dayNum+3);
+  const firstThursday = new Date(Date.UTC(dt.getUTCFullYear(),0,4));
+  const week = 1 + Math.round(((dt-firstThursday)/86400000 - 3 + ((firstThursday.getUTCDay()+6)%7))/7);
+  return dt.getUTCFullYear()+'-S'+pad(week);
+}
+function mondayOfWeek(d=new Date()){
+  const dt = new Date(d);
+  const day = (dt.getDay()+6)%7;
+  dt.setDate(dt.getDate()-day);
+  dt.setHours(0,0,0,0);
+  return dt;
+}
+function weekDates(d=new Date()){
+  const mon = mondayOfWeek(d);
+  const arr = [];
+  for(let i=0;i<7;i++){ const x=new Date(mon); x.setDate(mon.getDate()+i); arr.push(x); }
+  return arr;
+}
+
+
+async function loadState(){
+  // 1) affichage immédiat depuis le cache local
+  try{
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if(raw){ state = JSON.parse(raw); }
+  }catch(e){}
+  if(!state.offWeeks) state.offWeeks = [];
+  render();
+  syncInputsFromState();
+
+  // 2) puis rafraîchissement depuis le Sheet
+  if(!API_URL){ setSyncBadge('local'); return; }
+  setSyncBadge('pending');
+  try{
+    const res = await fetch(API_URL + '?action=load');
+    const json = await res.json();
+    if(json && json.ok){
+      applyRemote(json.data);
+      setSyncBadge('ok');
+      render();
+      syncInputsFromState();
+    } else {
+      setSyncBadge('error');
+    }
+  }catch(e){
+    setSyncBadge('error');
+  }
+}
+
+/** Sauvegarde locale immédiate ; l'envoi au Sheet est fait par les handlers. */
+function saveState(){
+  cacheLocal();
+}
+
+function entryFor(dateKey){
+  if(!state.dailyLog[dateKey]) state.dailyLog[dateKey] = {calls:0, rdv:0};
+  return state.dailyLog[dateKey];
+}
+
+/** Envoi différé au Sheet : on attend 900 ms après la dernière frappe. */
+function pushDayDebounced(){
+  clearTimeout(window._pushTimeout);
+  window._pushTimeout = setTimeout(async ()=>{
+    const e = state.dailyLog[todayKey()] || {calls:0, rdv:0};
+    await apiPost({ action:'saveDay', date: todayKey(), calls: e.calls, rdv: e.rdv });
+  }, 900);
+}
+
+function onInputCalls(v){
+  const n = Math.max(0, parseInt(v)||0);
+  entryFor(todayKey()).calls = n;
+  archiveOldWeeksIfNeeded();
+  saveState();
+  render();
+  flashSaved();
+  pushDayDebounced();
+}
+function onInputRdv(v){
+  const n = Math.max(0, parseInt(v)||0);
+  entryFor(todayKey()).rdv = n;
+  saveState();
+  render();
+  flashSaved();
+  pushDayDebounced();
+}
+function flashSaved(){
+  const el = document.getElementById('saveHint');
+  if(!el) return;
+  el.style.opacity='1';
+  clearTimeout(window._saveTimeout);
+  window._saveTimeout = setTimeout(()=>{ el.style.opacity='0'; }, 1200);
+}
+function syncInputsFromState(){
+  const e = state.dailyLog[todayKey()] || {calls:0, rdv:0};
+  const ic = document.getElementById('inputCalls');
+  const ir = document.getElementById('inputRdv');
+  if(ic && document.activeElement!==ic) ic.value = e.calls || '';
+  if(ir && document.activeElement!==ir) ir.value = e.rdv || '';
+}
+
+function weekTotals(d=new Date()){
+  const dates = weekDates(d);
+  let calls=0, rdv=0;
+  dates.forEach(dt=>{ const e = state.dailyLog[todayKey(dt)]; if(e){ calls+=e.calls; rdv+=e.rdv; } });
+  return {calls, rdv, dates};
+}
+
+function computeLevel(pct){
+  if(pct>=130) return {name:'DIAMANT', cls:'lvl-diamant'};
+  if(pct>=100) return {name:'OR', cls:'lvl-or'};
+  if(pct>=70) return {name:'ARGENT', cls:'lvl-argent'};
+  return {name:'BRONZE', cls:'lvl-bronze'};
+}
+
+// ---- ROLLING DEFICIT ----
+// The floor is not fixed: it is what remains to be done, spread over the
+// working days still available this week (today included).
+function workingDaysLeftThisWeek(){
+  const dow = (new Date().getDay()+6)%7; // 0=Mon .. 6=Sun
+  if(dow >= 5) return 1; // weekend: everything lands today if he works it
+  return 5 - dow; // Mon=5, Tue=4, ... Fri=1
+}
+function callsBeforeToday(){
+  const dates = weekDates();
+  const tKey = todayKey();
+  let sum = 0;
+  dates.forEach(dt=>{
+    const key = todayKey(dt);
+    if(key === tKey) return;
+    if(dt > new Date()) return;
+    const e = state.dailyLog[key];
+    if(e) sum += e.calls;
+  });
+  return sum;
+}
+function dynamicFloor(){
+  if(isOffWeek()) return 0;
+  const remaining = Math.max(0, state.settings.weeklyTarget - callsBeforeToday());
+  const daysLeft = workingDaysLeftThisWeek();
+  return Math.ceil(remaining / daysLeft);
+}
+function baseFloor(){
+  return Math.ceil(state.settings.weeklyTarget / 5);
+}
+
+// ---- CONGÉS ----
+// A week marked off is neutral: it neither builds nor breaks the streak,
+// and it is invisible to the vigilance check.
+function isOffWeek(d=new Date()){
+  if(!state.offWeeks) state.offWeeks = [];
+  return state.offWeeks.includes(isoWeekKey(d));
+}
+function toggleOffWeek(){
+  if(!state.offWeeks) state.offWeeks = [];
+  const k = isoWeekKey();
+  const i = state.offWeeks.indexOf(k);
+  if(i>=0) state.offWeeks.splice(i,1); else state.offWeeks.push(k);
+  saveState(); render();
+  apiPost({ action:'toggleOffWeek', weekKey: k });
+}
+
+// ---- WEEKLY STREAK ----
+// A missed day breaks nothing. Only the weekly total counts.
+// Holiday weeks are skipped over entirely.
+function computeWeekStreak(){
+  let streak = 0;
+  // current week counts only if already achieved (never breaks the streak in progress)
+  if(!isOffWeek()){
+    const cur = weekTotals();
+    if(cur.calls >= state.settings.weeklyTarget) streak++;
+  }
+  // then walk back through completed weeks
+  let cursor = new Date();
+  for(let i=0;i<60;i++){
+    cursor.setDate(cursor.getDate()-7);
+    if(isOffWeek(cursor)) continue; // congés : on enjambe, ni gain ni casse
+    const wt = weekTotals(cursor);
+    const anyData = wt.calls > 0 || wt.rdv > 0;
+    if(!anyData) break;
+    if(wt.calls >= state.settings.weeklyTarget) streak++;
+    else break;
+  }
+  return streak;
+}
+
+// ---- VIGILANCE ----
+// Two completed working weeks in a row below 70% -> explicit message.
+function vigilanceCheck(){
+  if(isOffWeek()) return null;
+  const weeks = [];
+  let cursor = new Date();
+  for(let i=0;i<12 && weeks.length<2;i++){
+    cursor.setDate(cursor.getDate()-7);
+    if(isOffWeek(cursor)) continue; // les congés ne comptent pas comme un décrochage
+    const wt = weekTotals(cursor);
+    if(wt.calls === 0 && wt.rdv === 0) return null; // not enough history
+    weeks.push(Math.round((wt.calls/state.settings.weeklyTarget)*100));
+  }
+  if(weeks.length === 2 && weeks[0] < 70 && weeks[1] < 70){
+    const cur = weekTotals();
+    const toGo = Math.max(0, state.settings.weeklyTarget - cur.calls);
+    const daysLeft = workingDaysLeftThisWeek();
+    return { pcts: weeks, toGo, perDay: Math.ceil(toGo/daysLeft), daysLeft };
+  }
+  return null;
+}
+
+// ---- HISTORIQUE COMPLET ----
+// Reconstruit à partir du journal quotidien : aucune semaine ne peut être
+// perdue, même si l'outil n'est pas ouvert pendant plusieurs semaines.
+function buildAllWeeks(){
+  const byWeek = {};
+  Object.keys(state.dailyLog).forEach(dateKey=>{
+    const p = dateKey.split('-');
+    const d = new Date(parseInt(p[0]), parseInt(p[1])-1, parseInt(p[2]));
+    const wk = isoWeekKey(d);
+    if(!byWeek[wk]) byWeek[wk] = {weekKey: wk, calls:0, rdv:0, monday: mondayOfWeek(d)};
+    const e = state.dailyLog[dateKey];
+    byWeek[wk].calls += e.calls || 0;
+    byWeek[wk].rdv += e.rdv || 0;
+  });
+  (state.offWeeks||[]).forEach(wk=>{
+    if(!byWeek[wk]) byWeek[wk] = {weekKey: wk, calls:0, rdv:0, monday:null};
+  });
+  const curKey = isoWeekKey();
+  const rows = Object.values(byWeek).map(w=>{
+    const off = (state.offWeeks||[]).includes(w.weekKey);
+    const pct = Math.round((w.calls/state.settings.weeklyTarget)*100);
+    const lvl = off ? {name:'CONGÉS', cls:'lvl-conges'} : computeLevel(pct);
+    return Object.assign({}, w, {
+      off, pct, level: lvl.name, levelCls: lvl.cls,
+      points: off ? 0 : w.calls + w.rdv*15 + (pct>=100?100:0),
+      current: w.weekKey === curKey
+    });
+  });
+  rows.sort((a,b)=> a.weekKey < b.weekKey ? 1 : -1);
+  return rows;
+}
+
+function seasonTotals(){
+  const rows = buildAllWeeks().filter(r=>!r.off && !r.current);
+  const worked = rows.length;
+  const calls = rows.reduce((s,r)=>s+r.calls,0);
+  const rdv = rows.reduce((s,r)=>s+r.rdv,0);
+  const hit = rows.filter(r=>r.pct>=100).length;
+  return {worked, calls, rdv, hit,
+          avgCalls: worked?Math.round(calls/worked):0,
+          avgRdv: worked?(rdv/worked).toFixed(1):'0'};
+}
+
+function weekRangeLabel(monday){
+  if(!monday) return '';
+  const end = new Date(monday); end.setDate(monday.getDate()+4);
+  const m = ['janv','févr','mars','avr','mai','juin','juil','août','sept','oct','nov','déc'];
+  return monday.getDate()+' '+m[monday.getMonth()]+' – '+end.getDate()+' '+m[end.getMonth()];
+}
+
+function archiveOldWeeksIfNeeded(){
+  const curKey = isoWeekKey();
+  if(state.lastSeenWeek && state.lastSeenWeek !== curKey){
+    const prevMonday = mondayOfWeek(new Date(new Date().setDate(new Date().getDate()-7)));
+    const {calls, rdv} = weekTotals(prevMonday);
+    const wasOff = state.offWeeks && state.offWeeks.includes(state.lastSeenWeek);
+    if(wasOff){
+      if(!state.history.find(h=>h.weekKey===state.lastSeenWeek)){
+        state.history.unshift({weekKey: state.lastSeenWeek, calls, rdv, pct:0, level:'CONGÉS', points:0, off:true});
+        state.history = state.history.slice(0,12);
+      }
+    } else if(calls>0 || rdv>0){
+      const pct = Math.round((calls/state.settings.weeklyTarget)*100);
+      const lvl = computeLevel(pct);
+      const points = calls + rdv*15 + (pct>=100?100:0);
+      if(!state.history.find(h=>h.weekKey===state.lastSeenWeek)){
+        state.history.unshift({weekKey: state.lastSeenWeek, calls, rdv, pct, level: lvl.name, points});
+        state.history = state.history.slice(0,12);
+      }
+    }
+  }
+  state.lastSeenWeek = curKey;
+}
+
+function render(){
+  archiveOldWeeksIfNeeded();
+  const s = state.settings;
+  const tKey = todayKey();
+  const todayEntry = state.dailyLog[tKey] || {calls:0, rdv:0};
+  const dow = (new Date().getDay()+6)%7; // 0=Mon
+
+  const dFloor = dynamicFloor();
+  const bFloor = baseFloor();
+
+  document.getElementById('todayCount').textContent = todayEntry.calls;
+  document.getElementById('todayFloor').textContent = '/ ' + dFloor + " aujourd'hui";
+  document.getElementById('todayLabel').textContent = DAYS[dow];
+
+  const off = isOffWeek();
+
+  // holiday toggle
+  const offEl = document.getElementById('offToggle');
+  if(offEl){
+    offEl.className = 'off-toggle' + (off ? ' active' : '');
+    offEl.textContent = off ? '🌴 Semaine en congés — streak préservé' : '🌴 Marquer cette semaine en congés';
+  }
+
+  // deficit note: explain WHY today's floor is what it is
+  const noteEl = document.getElementById('deficitNote');
+  const daysLeft = workingDaysLeftThisWeek();
+  if(off){
+    noteEl.innerHTML = '<span class="ok">Congés</span> · semaine neutralisée, rien à rattraper';
+  } else if(dFloor > bFloor){
+    noteEl.innerHTML = '<span class="up">Reliquat reporté</span> · ' + dFloor + '/j sur ' + daysLeft + ' jour' + (daysLeft>1?'s':'') + ' restant' + (daysLeft>1?'s':'') + ' (rythme normal : ' + bFloor + ')';
+  } else if(dFloor === 0){
+    noteEl.innerHTML = '<span class="ok">Objectif hebdo atteint</span> · tout appel supplémentaire est du bonus';
+  } else {
+    noteEl.innerHTML = 'Rythme tenu · ' + dFloor + '/j sur ' + daysLeft + ' jour' + (daysLeft>1?'s':'') + ' restant' + (daysLeft>1?'s':'');
+  }
+
+  // dial ring: conic gradient, 7 segments
+  const dates = weekDates();
+  let gradParts = [];
+  let brassSeg = 'var(--brass-bright)', sageSeg='var(--sage)', rustSeg='var(--rust)', neutral='rgba(237,230,214,0.08)';
+  dates.forEach((dt,i)=>{
+    const key = todayKey(dt);
+    const e = state.dailyLog[key];
+    const isPast = dt < new Date(new Date().setHours(0,0,0,0));
+    const isToday = key===tKey;
+    let color = neutral;
+    const isWeekend = dt.getDay()===0 || dt.getDay()===6;
+    if(off){
+      color = e && e.calls>0 ? 'rgba(95,191,140,0.35)' : neutral;
+    } else if(isToday){
+      color = (dFloor===0 || todayEntry.calls>=dFloor) ? sageSeg : brassSeg;
+    } else if(isPast){
+      if(e && e.calls>=bFloor) color = sageSeg;
+      else if(e && e.calls>0) color = 'rgba(95,191,140,0.4)'; // partial, not a failure
+      else if(isWeekend) color = neutral;
+      else color = 'rgba(181,83,60,0.35)';
+    }
+    const start = (360/7*i).toFixed(2), end=(360/7*(i+1)).toFixed(2);
+    gradParts.push(color+' '+start+'deg '+end+'deg');
+  });
+  document.getElementById('dialRing').style.background = 'conic-gradient(' + gradParts.join(',') + ')';
+
+  // day ticks
+  const ticksEl = document.getElementById('dayTicks');
+  ticksEl.innerHTML='';
+  dates.forEach((dt,i)=>{
+    const key = todayKey(dt);
+    const e = state.dailyLog[key];
+    const isToday = key===tKey;
+    const isPast = dt < new Date(new Date().setHours(0,0,0,0));
+    const div = document.createElement('div');
+    const isWknd = dt.getDay()===0 || dt.getDay()===6;
+    div.className = 'tick' + (isToday?' today':'') + (isPast && e && e.calls>=bFloor?' done':'') + (!off && isPast && (!e || e.calls<bFloor) && !isWknd ?' miss':'');
+    ticksEl.appendChild(div);
+  });
+
+  const wt = weekTotals();
+  document.getElementById('weekCallsNum').textContent = wt.calls + ' / ' + s.weeklyTarget;
+  document.getElementById('weekCallsBar').style.width = Math.min(100,(wt.calls/s.weeklyTarget)*100) + '%';
+  document.getElementById('weekRdvNum').textContent = wt.rdv + ' / ' + s.rdvLow + '–' + s.rdvHigh;
+  document.getElementById('weekRdvBar').style.width = Math.min(100,(wt.rdv/s.rdvHigh)*100) + '%';
+
+  document.getElementById('streakVal').textContent = computeWeekStreak();
+
+  // vigilance banner
+  const vig = vigilanceCheck();
+  const vigEl = document.getElementById('vigilance');
+  if(vig){
+    vigEl.className = 'vigilance show';
+    vigEl.innerHTML =
+      '<div class="vig-title">Le rythme décroche</div>' +
+      '<div class="vig-body">Deux semaines de suite sous 70 % (' + vig.pcts[0] + ' % puis ' + vig.pcts[1] + ' %).<br>' +
+      'Pour revenir au rythme cette semaine : <strong>' + vig.toGo + ' appels</strong>, soit <strong>' + vig.perDay + '/jour</strong> sur les ' + vig.daysLeft + ' jour' + (vig.daysLeft>1?'s':'') + ' restant' + (vig.daysLeft>1?'s':'') + '.</div>';
+  } else {
+    vigEl.className = 'vigilance';
+    vigEl.innerHTML = '';
+  }
+
+  const pct = Math.round((wt.calls/s.weeklyTarget)*100);
+  const points = wt.calls + wt.rdv*15 + (pct>=100?100:0);
+  document.getElementById('pointsVal').textContent = points;
+  const lvl = computeLevel(pct);
+  const badge = document.getElementById('levelBadge');
+  badge.textContent = lvl.name;
+  badge.className = 'level-badge ' + lvl.cls;
+
+  // history — reconstruit intégralement, toutes les semaines
+  const allWeeks = buildAllWeeks();
+  const histEl = document.getElementById('histList');
+  histEl.innerHTML = '';
+
+  if(!allWeeks.length){
+    histEl.innerHTML = '<div style="text-align:center; padding:14px; color:var(--parchment-dim); font-size:12px;">Pas encore d\'historique — reviens ici la semaine prochaine.</div>';
+  } else {
+    const st = seasonTotals();
+    const sum = document.createElement('div');
+    sum.className = 'season-box';
+    sum.innerHTML =
+      '<div class="season-title">Bilan saison</div>' +
+      '<div class="season-grid">' +
+        '<div><span class="sv">'+st.worked+'</span><span class="sl">semaines</span></div>' +
+        '<div><span class="sv">'+st.calls+'</span><span class="sl">appels</span></div>' +
+        '<div><span class="sv">'+st.rdv+'</span><span class="sl">RDV</span></div>' +
+      '</div>' +
+      '<div class="season-line">Moyenne : <strong>'+st.avgCalls+'</strong> appels et <strong>'+st.avgRdv+'</strong> RDV par semaine travaillée · objectif atteint <strong>'+st.hit+'/'+st.worked+'</strong></div>';
+    histEl.appendChild(sum);
+
+    allWeeks.forEach(h=>{
+      const row = document.createElement('div');
+      row.className = 'hist-item' + (h.current ? ' current' : '');
+      row.innerHTML =
+        '<span class="hist-week">'+h.weekKey+(h.monday?'<br><span class="hist-dates">'+weekRangeLabel(h.monday)+'</span>':'')+'</span>'+
+        '<span class="hist-nums">'+(h.off?'—':h.calls+' appels · '+h.rdv+' RDV')+'</span>'+
+        '<span class="level-badge '+h.levelCls+'" style="font-size:10px;">'+(h.current&&!h.off?'EN COURS':h.level)+'</span>';
+      histEl.appendChild(row);
+    });
+  }
+
+  // settings fields
+  document.getElementById('setWeekly').value = s.weeklyTarget;
+  document.getElementById('setRdvLow').value = s.rdvLow;
+  document.getElementById('setRdvHigh').value = s.rdvHigh;
+}
+
+function toggleHistory(){
+  document.getElementById('histList').classList.toggle('open');
+}
+function openSettings(){ document.getElementById('modalBg').classList.add('open'); }
+function saveSettings(){
+  state.settings.weeklyTarget = parseInt(document.getElementById('setWeekly').value)||250;
+  state.settings.rdvLow = parseInt(document.getElementById('setRdvLow').value)||8;
+  state.settings.rdvHigh = parseInt(document.getElementById('setRdvHigh').value)||10;
+  document.getElementById('modalBg').classList.remove('open');
+  saveState(); render();
+}
+
+loadState();
+</script>
+</body>
+</html>
